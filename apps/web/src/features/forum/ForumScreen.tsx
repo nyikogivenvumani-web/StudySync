@@ -28,6 +28,8 @@ function ForumScreen({ modules, currentUserId, onUnavailable }: ForumScreenProps
   const [posts, setPosts] = useState<ForumPost[]>([]);
   const [loading, setLoading] = useState(false);
   const [draft, setDraft] = useState("");
+  const [postStatus, setPostStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [sending, setSending] = useState(false);
   const [editingPost, setEditingPost] = useState<ForumPost | null>(null);
   const activeModule = modules.find((m) => m.code === moduleCode);
   const moduleId = activeModule ? (activeModule.id ?? activeModule.code) : "";
@@ -45,12 +47,26 @@ function ForumScreen({ modules, currentUserId, onUnavailable }: ForumScreenProps
   }, [moduleId, moduleCode, currentUserId, onUnavailable]);
 
   useEffect(() => {
+    if (modules.length > 0 && !modules.some((m) => m.code === moduleCode)) {
+      setModuleCode(modules[0].code);
+    }
+  }, [modules, moduleCode]);
+
+  useEffect(() => {
     void loadPosts();
+    const poll = setInterval(() => void loadPosts(), 15000);
+    return () => clearInterval(poll);
   }, [loadPosts]);
 
   function submitPost(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!draft.trim() || !moduleId) return;
+    if (!draft.trim()) return;
+    if (!moduleId) {
+      setPostStatus({ ok: false, text: "Choose a module before posting." });
+      return;
+    }
+    setSending(true);
+    setPostStatus(null);
     const request = editingPost
       ? editForumPost(moduleId, editingPost.id, draft.trim())
       : createForumPost(moduleId, draft.trim());
@@ -58,9 +74,11 @@ function ForumScreen({ modules, currentUserId, onUnavailable }: ForumScreenProps
       .then(() => {
         setDraft("");
         setEditingPost(null);
+        setPostStatus({ ok: true, text: editingPost ? "Post updated." : "Posted." });
         return loadPosts();
       })
-      .catch((err: Error) => onUnavailable(err.message));
+      .catch((err: Error) => setPostStatus({ ok: false, text: `Could not post: ${err.message}` }))
+      .finally(() => setSending(false));
   }
 
   function startEditing(post: ForumPost) {
@@ -159,14 +177,17 @@ function ForumScreen({ modules, currentUserId, onUnavailable }: ForumScreenProps
                   <button
                     className="primary-button action-button"
                     type="submit"
-                    disabled={!draft.trim()}
+                    disabled={!draft.trim() || sending}
                   >
                     <Send size={15} aria-hidden="true" />
-                    {editingPost ? "Save changes" : "Publish notice"}
+                    {sending ? "Sending…" : editingPost ? "Save changes" : "Publish notice"}
                   </button>
                 </div>
               </div>
             </form>
+            {postStatus && (
+              <p role={postStatus.ok ? "status" : "alert"}>{postStatus.text}</p>
+            )}
           </section>
 
           <section className="forum-post-list" aria-label="Module forum posts">

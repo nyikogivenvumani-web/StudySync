@@ -52,7 +52,7 @@ vi.mock("./lib/api.js", () => ({
   fetchForumPosts: vi.fn(async () => [
     { id: "p1", module_id: "m1", author_id: "u2", content: "Tutorial moved to 18:00", is_pinned: true, edited_at: "2026-01-02T00:00:00Z", created_at: "2026-01-01T00:00:00Z", profiles: { id: "u2", full_name: "Admin A" } },
   ]),
-  createForumPost: vi.fn(),
+  createForumPost: vi.fn(async () => ({})),
   editForumPost: vi.fn(),
   pinForumPost: vi.fn(async () => undefined),
   deleteForumPost: vi.fn(async () => undefined),
@@ -141,6 +141,19 @@ describe("StudySync live screens", () => {
 
     expect(await screen.findByText("Tutorial moved to 18:00")).toBeInTheDocument();
     expect(screen.getByText("Edited")).toBeInTheDocument();
+  });
+
+  it("publishes a forum post and shows confirmation", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({}, "", "/forum");
+    render(<App />);
+
+    await user.type(await screen.findByLabelText("New post text"), "Hello group");
+    await user.click(screen.getByRole("button", { name: "Publish notice" }));
+
+    const api = await import("./lib/api.js");
+    await waitFor(() => expect(api.createForumPost).toHaveBeenCalledWith("m1", "Hello group"));
+    expect(await screen.findByText("Posted.")).toBeInTheDocument();
   });
 
   it("denies students access to admin routes", async () => {

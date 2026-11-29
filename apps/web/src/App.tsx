@@ -204,7 +204,8 @@ function App() {
           item.id === "admin"),
     );
     const roomId = pathname.split("/")[2] ?? "";
-    const forumModules = catalogue.filter((m) => selectedModules.includes(m.code));
+    const selectedForForum = catalogue.filter((m) => selectedModules.includes(m.code));
+    const forumModules = selectedForForum.length > 0 ? selectedForForum : catalogue;
 
     return (
       <div className="workspace-layout">
@@ -333,7 +334,6 @@ function App() {
               )
             ) : (
               <ForumScreen
-                key={forumModules.map((m) => m.code).join(",")}
                 modules={forumModules}
                 currentUserId={userId ?? ""}
                 onUnavailable={showUnavailableMessage}
