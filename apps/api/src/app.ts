@@ -11,7 +11,11 @@ export function createApp() {
 
   app.use(
     cors({
-      origin: process.env.WEB_ORIGIN || "http://localhost:5173",
+      // WEB_ORIGIN may hold several comma-separated origins (no trailing slash).
+      origin: (process.env.WEB_ORIGIN || "http://localhost:5173")
+        .split(",")
+        .map((o) => o.trim().replace(/\/+$/, ""))
+        .filter(Boolean),
       credentials: true,
     })
   );
