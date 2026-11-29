@@ -30,6 +30,9 @@ const room = {
 const closedRoom = { ...room, id: "r2", status: "closed", title: "Old room" };
 
 vi.mock("./lib/api.js", () => ({
+  fetchMyModules: vi.fn(async () => ["MAT2611"]),
+  saveMyModules: vi.fn(async () => undefined),
+  saveInstitutionType: vi.fn(async () => undefined),
   fetchProfile: vi.fn(async () => ({ id: "u1", email: "me@example.com", role: state.role, institution_type: "University" })),
   fetchModules: vi.fn(async () => modules),
   fetchRooms: vi.fn(async () => ({ openRooms: [room], closedRooms: [closedRoom] })),
@@ -62,7 +65,6 @@ import App from "./App.js";
 
 beforeEach(() => {
   state.role = "student";
-  localStorage.setItem("studysync:modules:u1", JSON.stringify(["MAT2611"]));
 });
 
 afterEach(() => {
@@ -106,7 +108,7 @@ describe("StudySync live screens", () => {
     expect(await screen.findByText("This room is closed")).toBeInTheDocument();
   });
 
-  it("saves selected modules on this device", async () => {
+  it("saves selected modules to the account", async () => {
     const user = userEvent.setup();
     window.history.replaceState({}, "", "/profile");
     render(<App />);
@@ -115,7 +117,22 @@ describe("StudySync live screens", () => {
     await user.click(cos);
     await user.click(screen.getByRole("button", { name: "Save selections" }));
 
-    expect(JSON.parse(localStorage.getItem("studysync:modules:u1") ?? "[]")).toContain("COS1511");
+    const api = await import("./lib/api.js");
+    await waitFor(() =>
+      expect(api.saveMyModules).toHaveBeenCalledWith(["MAT2611", "COS1511"]),
+    );
+    expect(await screen.findByText("Saved to your account.")).toBeInTheDocument();
+  });
+
+  it("shows a visible confirmation when a module request is sent", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({}, "", "/profile");
+    render(<App />);
+
+    await user.type(await screen.findByLabelText("Module code"), "ABC1234");
+    await user.click(screen.getByRole("button", { name: "Submit request" }));
+
+    expect(await screen.findByText(/Request sent/)).toBeInTheDocument();
   });
 
   it("shows forum posts from the API with the edited label", async () => {

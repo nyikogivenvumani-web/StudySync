@@ -3,6 +3,7 @@ import cors from "cors";
 import { institutionsRouter, modulesRouter } from "./modules/modules/modulesRouter.js";
 import { roomsRouter } from "./modules/rooms/roomsRouter.js";
 import { forumRouter } from "./modules/forum/forumRouter.js";
+import { profileRouter } from "./modules/profile/profileRouter.js";
 import { requireAuth } from "./middleware/auth.js";
 
 export function createApp() {
@@ -30,6 +31,7 @@ export function createApp() {
     });
   });
 
+  app.use("/api/profile", profileRouter);
   app.use("/api/institutions", institutionsRouter);
   app.use("/api/modules", modulesRouter);
   app.use("/api/rooms", roomsRouter);

@@ -26,6 +26,40 @@ export async function fetchProfile(): Promise<Profile> {
   return res.json();
 }
 
+export async function fetchMyModules(): Promise<string[]> {
+  const headers = await getAuthHeader();
+  const res = await fetch(`${API_BASE}/api/profile/modules`, { headers });
+  if (!res.ok) throw new Error("Failed to load your modules");
+  const data = await res.json();
+  return data.module_codes ?? [];
+}
+
+export async function saveMyModules(moduleCodes: string[]): Promise<void> {
+  const headers = await getAuthHeader();
+  const res = await fetch(`${API_BASE}/api/profile/modules`, {
+    method: "PUT",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ module_codes: moduleCodes }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || "Failed to save your modules");
+  }
+}
+
+export async function saveInstitutionType(institutionType: string): Promise<void> {
+  const headers = await getAuthHeader();
+  const res = await fetch(`${API_BASE}/api/profile`, {
+    method: "PUT",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ institution_type: institutionType }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || "Failed to save your institution");
+  }
+}
+
 export async function editForumPost(moduleId: string, postId: string, content: string): Promise<void> {
   const headers = await getAuthHeader();
   const res = await fetch(`${API_BASE}/api/modules/${moduleId}/forum/${postId}`, {

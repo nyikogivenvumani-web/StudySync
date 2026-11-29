@@ -7,8 +7,7 @@ type ProfileScreenProps = {
   selectedModules: string[];
   institutionType: "College" | "University" | null;
   onModulesChange: (modules: string[]) => void;
-  onSave: () => void;
-  onRequest: (message: string) => void;
+  onSave: (institution: string) => Promise<void>;
   onDiscover: () => void;
 };
 
@@ -18,10 +17,25 @@ function ProfileScreen({
   institutionType,
   onModulesChange,
   onSave,
-  onRequest,
   onDiscover,
 }: ProfileScreenProps) {
   const [institution, setInstitution] = useState<string>(institutionType ?? "");
+  const [saveStatus, setSaveStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [requestStatus, setRequestStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function handleSave() {
+    setBusy(true);
+    setSaveStatus(null);
+    try {
+      await onSave(institution);
+      setSaveStatus({ ok: true, text: "Saved to your account." });
+    } catch (err) {
+      setSaveStatus({ ok: false, text: err instanceof Error ? err.message : "Could not save." });
+    } finally {
+      setBusy(false);
+    }
+  }
   const availableModules = institution
     ? modules.filter((m) => m.institution_type === institution)
     : modules;
@@ -47,9 +61,9 @@ function ProfileScreen({
     })
       .then(() => {
         form.reset();
-        onRequest("Module request submitted. An admin will review it.");
+        setRequestStatus({ ok: true, text: "Request sent. An admin will review it." });
       })
-      .catch((err: Error) => onRequest(err.message));
+      .catch((err: Error) => setRequestStatus({ ok: false, text: err.message }));
   }
 
   return (
@@ -128,10 +142,13 @@ function ProfileScreen({
 
         <div className="save-row">
           <p>Your selections filter room discovery.</p>
-          <button className="primary-button action-button" onClick={onSave}>
+          <button className="primary-button action-button" onClick={handleSave} disabled={busy}>
             <Save size={16} aria-hidden="true" />
-            Save selections
+            {busy ? "Saving…" : "Save selections"}
           </button>
+          {saveStatus && (
+            <p role={saveStatus.ok ? "status" : "alert"}>{saveStatus.text}</p>
+          )}
         </div>
       </section>
 
@@ -183,6 +200,9 @@ function ProfileScreen({
             Submit request
           </button>
         </form>
+        {requestStatus && (
+          <p role={requestStatus.ok ? "status" : "alert"}>{requestStatus.text}</p>
+        )}
 
       </section>
 

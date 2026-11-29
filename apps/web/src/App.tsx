@@ -14,7 +14,15 @@ import ForumModerationScreen from "./features/admin/ForumModerationScreen.js";
 import DiscoverScreen from "./features/discover/DiscoverScreen.js";
 import ProfileScreen from "./features/profile/ProfileScreen.js";
 import ForumScreen from "./features/forum/ForumScreen.js";
-import { fetchModules, fetchProfile, type ModuleOption, type Profile } from "./lib/api.js";
+import {
+  fetchModules,
+  fetchMyModules,
+  fetchProfile,
+  saveInstitutionType,
+  saveMyModules,
+  type ModuleOption,
+  type Profile,
+} from "./lib/api.js";
 import SilentRoomScreen from "./features/room/SilentRoomScreen.js";
 
 type AuthMode = "login" | "signup";
@@ -61,20 +69,18 @@ function App() {
       .then(setProfile)
       .catch(() => setNotice("Could not load your profile."));
     loadCatalogue();
-    try {
-      const saved = localStorage.getItem(`studysync:modules:${userId}`);
-      setSelectedModules(saved ? (JSON.parse(saved) as string[]) : []);
-    } catch {
-      setSelectedModules([]);
-    }
+    fetchMyModules()
+      .then(setSelectedModules)
+      .catch(() => setNotice("Could not load your saved modules."));
   }, [userId, loadCatalogue]);
 
-  function saveSelections() {
-    try {
-      localStorage.setItem(`studysync:modules:${userId}`, JSON.stringify(selectedModules));
-      setNotice("Your active modules were saved on this device.");
-    } catch {
-      setNotice("Could not save your selections.");
+  async function saveSelections(institution: string) {
+    await saveMyModules(selectedModules);
+    if (institution) {
+      await saveInstitutionType(institution);
+      setProfile((p) =>
+        p ? { ...p, institution_type: institution === "College" ? "College" : "University" } : p,
+      );
     }
   }
 
@@ -293,7 +299,6 @@ function App() {
                 institutionType={profile?.institution_type ?? null}
                 onModulesChange={setSelectedModules}
                 onSave={saveSelections}
-                onRequest={showUnavailableMessage}
                 onDiscover={() => navigate("/discover")}
               />
             ) : activeScreen === "discover" ? (
