@@ -4,6 +4,7 @@ import { institutionsRouter, modulesRouter } from "./modules/modules/modulesRout
 import { roomsRouter } from "./modules/rooms/roomsRouter.js";
 import { forumRouter } from "./modules/forum/forumRouter.js";
 import { profileRouter } from "./modules/profile/profileRouter.js";
+import { supabaseAdmin, supabasePublic } from "./config/supabase.js";
 import { requireAuth } from "./middleware/auth.js";
 
 export function createApp() {
@@ -22,7 +23,25 @@ export function createApp() {
   app.use(express.json());
 
   app.get("/health", (_request, response) => {
-    response.json({ status: "ok" });
+    response.json({
+      status: "ok",
+      supabase: Boolean(supabaseAdmin || supabasePublic),
+      service_role: Boolean(supabaseAdmin),
+    });
+  });
+
+  // Never serve built-in sample data in production: fail loudly instead.
+  app.use("/api", (_req, res, next) => {
+    const mustHaveDb =
+      process.env.NODE_ENV === "production" || process.env.REQUIRE_SUPABASE === "true";
+    if (mustHaveDb && !(supabaseAdmin || supabasePublic)) {
+      res.status(503).json({
+        error:
+          "API is not connected to Supabase. Set SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY.",
+      });
+      return;
+    }
+    next();
   });
 
   // Current user profile (role lookup used by the frontend)
