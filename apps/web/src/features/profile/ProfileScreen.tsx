@@ -19,7 +19,10 @@ function ProfileScreen({
   onSave,
   onDiscover,
 }: ProfileScreenProps) {
-  const [institution, setInstitution] = useState<string>(institutionType ?? "");
+  // The saved institution arrives after the first render when /profile is
+  // opened directly, so derive it from the prop until the student picks one.
+  const [chosenInstitution, setInstitution] = useState<string | null>(null);
+  const institution = chosenInstitution ?? institutionType ?? "";
   const [saveStatus, setSaveStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [requestStatus, setRequestStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -171,7 +174,13 @@ function ProfileScreen({
         <form className="request-form" onSubmit={handleRequest}>
           <label className="form-field">
             <span>Institution</span>
-            <select name="requestInstitution" required defaultValue={institutionType ?? "University"}>
+            <select
+              // Remount when the profile loads so the default follows it.
+              key={institutionType ?? "none"}
+              name="requestInstitution"
+              required
+              defaultValue={institutionType ?? "University"}
+            >
               <option value="University">University</option>
               <option value="College">College</option>
             </select>
