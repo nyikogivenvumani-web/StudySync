@@ -8,3 +8,8 @@ coverage/
 
 # Supabase CLI scratch files
 supabase/.temp/
+
+# Playwright output
+playwright-report/
+test-results/
+blob-report/
