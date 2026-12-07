@@ -1,26 +1,60 @@
 # StudySync
 
 StudySync is a responsive study-accountability app for students studying the
-same university modules. The MVP scope and requirements are defined in
-[the PRD](docs/PRD.md) and [the implementation plan](docs/Implementation_plan.md).
+same university modules. Students find peers on their modules, join silent
+video study rooms, and discuss work in module forums.
+
+**Live app:** [study-sync-orcin-iota.vercel.app](https://study-sync-orcin-iota.vercel.app)
+(see [Test logins](#test-logins) to try it without signing up)
+
+The MVP scope and requirements are defined in [the PRD](docs/PRD.md) and
+[the implementation plan](docs/Implementation_plan.md). Screen designs, with a
+DESIGN file for each screen, are in [docs/designs](docs/designs).
 
 ## Design prototype
 
 [Open the StudySync project in Google Stitch](https://stitch.google.com/projects/17823946123067257044).
 Access may require a Google account that has been granted permission.
 
+## Features
+
+- **Authentication** with Supabase Auth: sign up with name, surname, email and
+  password; on log-in choose **Student** or **Admin**, and the API checks the
+  choice against the role stored in `profiles.role`.
+- **Profile and modules**: students pick their institution type and university
+  modules; both are saved to Supabase.
+- **Discover**: find students and live study rooms for your modules.
+- **Silent study rooms**: video-only rooms powered by
+  [Daily.co](https://www.daily.co). The API creates the room and issues a
+  meeting token for each student; microphones start muted so rooms stay silent.
+- **Module forums** with clear error and confirmation messages.
+- **Admin tools**: create and close rooms, manage the module catalogue, and
+  moderate the forum.
+
 ## Technology
 
-- React and TypeScript frontend (`apps/web`)
-- Node.js, Express, and TypeScript API (`apps/api`)
-- Supabase PostgreSQL, Auth, Row-Level Security, and Realtime
-- Daily.co or LiveKit for video-only rooms (provider decision pending)
+- React and TypeScript frontend (`apps/web`), deployed on Vercel
+- Node.js, Express, and TypeScript API (`apps/api`), deployed on Render
+- Supabase PostgreSQL, Auth, and Row-Level Security
+- Daily.co for video-only study rooms
 - GitHub Actions for linting, typechecking, tests, and builds
+
+## Security
+
+- Row-Level Security is enabled on all 10 application tables, with 25
+  policies (see [supabase/migrations](supabase/migrations)).
+- The API verifies the Supabase access token on every protected request.
+- In production, the API refuses to serve sample data: if Supabase is not
+  configured, `/api` requests return `503` instead of falling back to mock
+  data. `GET /health` reports whether Supabase is connected.
+- The Daily.co API key stays on the server; the browser only receives a
+  per-user meeting token.
 
 ## Prerequisites
 
 - Node.js 22.13 or later
 - npm 10 or later
+- A Supabase project (for real data) and a Daily.co account (for video rooms)
 
 ## Local development
 
@@ -28,30 +62,49 @@ Access may require a Google account that has been granted permission.
 npm ci
 ```
 
-Copy `.env.example` to `.env`, then start the API and frontend from the
-repository root:
+Copy `.env.example` to `.env` and fill in the values:
+
+| Variable | Used by | Purpose |
+| --- | --- | --- |
+| `VITE_API_URL` | web | URL of the API |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | web | Supabase Auth in the browser |
+| `PORT` | api | API port |
+| `WEB_ORIGIN` | api | Allowed CORS origins, comma-separated, no trailing slash |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | api | Database access, token checks and role lookups |
+| `DAILY_API_KEY` | api | Creating video rooms and meeting tokens |
+
+Apply the database schema and seed data with the Supabase CLI:
+
+```sh
+supabase db push
+psql "$DATABASE_URL" -f supabase/seed/seed.sql
+```
+
+Then start the API and frontend from the repository root:
 
 ```sh
 npm run dev
 ```
 
 The frontend is available at `http://localhost:5173`; the API health endpoint
-is `http://localhost:3001/health`. Supabase is not yet integrated; its
-environment-variable names are documented in `.env.example`.
+is `http://localhost:3001/health`. Without Supabase credentials, local
+development falls back to sample data so the screens can still be explored.
 
-##Live Demo
+## Test logins
 
-https://study-sync-orcin-iota.vercel.app/
+For development and demos only. Create them by running
+`supabase/seed/test_users.sql` in the Supabase SQL editor (safe to re-run),
+then delete them before real users sign up.
 
-##Test Login
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@studysync.test` | `Admin#Test2026` |
+| Student (University) | `student@studysync.test` | `Student#Test2026` |
+| Student (College) | `student2@studysync.test` | `Student#Test2026` |
 
-Use these accounts to try the app without signing up.
-
-##Role	Email	Password
-Student	student@studysync.test	Student@12345
-Admin	admin@studysync.test	Admin@12345
-Student lands on /discover (or /profile if no modules are selected yet).
-Admin lands on /admin/catalogue and can create/close rooms, manage the module catalogue, and moderate the forum.
+On the log-in page choose **Admin** or **Student** to match the account.
+Students land on `/discover` (or `/profile` if no modules are selected yet).
+Admins land on `/admin/catalogue`.
 
 These are test accounts only. Do not use real personal details or passwords.
 
@@ -66,17 +119,6 @@ npm test
 npm run build
 ```
 
-The GitHub Actions workflow runs these checks on pull requests and pushes to
-`main`. Never commit credentials or production secrets.
-
-## Test logins
-
-For development and demos only. Create them by running `supabase/seed/test_users.sql` in the Supabase SQL editor (safe to re-run), then delete them before real users sign up.
-
-| Role | Email | Password |
-| --- | --- | --- |
-| Admin | `admin@studysync.test` | `Admin#Test2026` |
-| Student (University) | `student@studysync.test` | `Student#Test2026` |
-| Student (College) | `student2@studysync.test` | `Student#Test2026` |
-
-On the log-in page choose **Admin** or **Student** to match the account. The role is stored in `profiles.role` and checked by the API, so the API needs `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` set.
+The GitHub Actions workflow runs these checks on every pull request and on
+pushes to `main`. Changes are made on feature branches and merged through
+pull requests. Never commit credentials or production secrets.
