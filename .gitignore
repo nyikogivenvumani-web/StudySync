@@ -5,3 +5,6 @@ coverage/
 .env.*
 !.env.example
 .DS_Store
+
+# Supabase CLI scratch files
+supabase/.temp/
