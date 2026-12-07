@@ -119,6 +119,23 @@ npm test
 npm run build
 ```
 
+End-to-end tests drive the production build in Chromium with Playwright
+(`apps/web/e2e`). Supabase Auth and the API are replaced by in-browser fakes,
+so no credentials are needed:
+
+```sh
+npx playwright install chromium   # first time only, from apps/web
+npm run test:e2e
+```
+
+Database tests check every Row-Level Security policy with pgTAP
+(`supabase/tests/database`). They need Docker and the Supabase CLI:
+
+```sh
+npm run db:start
+npm run test:db
+```
+
 The GitHub Actions workflow runs these checks on every pull request and on
 pushes to `main`. Changes are made on feature branches and merged through
 pull requests. Never commit credentials or production secrets.
