@@ -5,22 +5,31 @@ same university modules. Students find peers on their modules, join silent
 video study rooms, and discuss work in module forums.
 
 **Live app:** [study-sync-orcin-iota.vercel.app](https://study-sync-orcin-iota.vercel.app)
+(see [Test logins](#test-logins) to try it without signing up)
 
 The MVP scope and requirements are defined in [the PRD](docs/PRD.md) and
 [the implementation plan](docs/Implementation_plan.md). Screen designs, with a
 DESIGN file for each screen, are in [docs/designs](docs/designs).
 
+## Design prototype
+
+[Open the StudySync project in Google Stitch](https://stitch.google.com/projects/17823946123067257044).
+Access may require a Google account that has been granted permission.
+
 ## Features
 
-- **Authentication** with Supabase Auth (email sign-up and sign-in).
-- **Profile and modules**: students pick their university modules; the
-  profile and module choices are saved to Supabase.
+- **Authentication** with Supabase Auth: sign up with name, surname, email and
+  password; on log-in choose **Student** or **Admin**, and the API checks the
+  choice against the role stored in `profiles.role`.
+- **Profile and modules**: students pick their institution type and university
+  modules; both are saved to Supabase.
 - **Discover**: find students and live study rooms for your modules.
 - **Silent study rooms**: video-only rooms powered by
   [Daily.co](https://www.daily.co). The API creates the room and issues a
   meeting token for each student; microphones start muted so rooms stay silent.
 - **Module forums** with clear error and confirmation messages.
-- **Admin tools**: module catalogue management and forum moderation.
+- **Admin tools**: create and close rooms, manage the module catalogue, and
+  moderate the forum.
 
 ## Technology
 
@@ -35,8 +44,9 @@ DESIGN file for each screen, are in [docs/designs](docs/designs).
 - Row-Level Security is enabled on all 10 application tables, with 25
   policies (see [supabase/migrations](supabase/migrations)).
 - The API verifies the Supabase access token on every protected request.
-- In production, the API refuses to serve sample data: if Supabase is
-  not configured, requests fail instead of falling back to mock users.
+- In production, the API refuses to serve sample data: if Supabase is not
+  configured, `/api` requests return `503` instead of falling back to mock
+  data. `GET /health` reports whether Supabase is connected.
 - The Daily.co API key stays on the server; the browser only receives a
   per-user meeting token.
 
@@ -58,8 +68,9 @@ Copy `.env.example` to `.env` and fill in the values:
 | --- | --- | --- |
 | `VITE_API_URL` | web | URL of the API |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | web | Supabase Auth in the browser |
-| `PORT`, `WEB_ORIGIN` | api | API port and allowed CORS origin |
-| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | api | Database access and token checks |
+| `PORT` | api | API port |
+| `WEB_ORIGIN` | api | Allowed CORS origins, comma-separated, no trailing slash |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | api | Database access, token checks and role lookups |
 | `DAILY_API_KEY` | api | Creating video rooms and meeting tokens |
 
 Apply the database schema and seed data with the Supabase CLI:
@@ -78,6 +89,24 @@ npm run dev
 The frontend is available at `http://localhost:5173`; the API health endpoint
 is `http://localhost:3001/health`. Without Supabase credentials, local
 development falls back to sample data so the screens can still be explored.
+
+## Test logins
+
+For development and demos only. Create them by running
+`supabase/seed/test_users.sql` in the Supabase SQL editor (safe to re-run),
+then delete them before real users sign up.
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@studysync.test` | `Admin#Test2026` |
+| Student (University) | `student@studysync.test` | `Student#Test2026` |
+| Student (College) | `student2@studysync.test` | `Student#Test2026` |
+
+On the log-in page choose **Admin** or **Student** to match the account.
+Students land on `/discover` (or `/profile` if no modules are selected yet).
+Admins land on `/admin/catalogue`.
+
+These are test accounts only. Do not use real personal details or passwords.
 
 ## Quality checks
 

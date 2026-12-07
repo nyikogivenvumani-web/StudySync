@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   AlertCircle,
   BookOpenCheck,
   Eye,
   EyeOff,
+  LogOut,
   User,
 } from "lucide-react";
 import { NAV_ITEMS } from "./lib/navigation.js";
@@ -13,26 +14,80 @@ import ForumModerationScreen from "./features/admin/ForumModerationScreen.js";
 import DiscoverScreen from "./features/discover/DiscoverScreen.js";
 import ProfileScreen from "./features/profile/ProfileScreen.js";
 import ForumScreen from "./features/forum/ForumScreen.js";
-import { INITIAL_FORUM_POSTS, type ForumPost } from "./features/forum/forumData.js";
+import {
+  fetchModules,
+  fetchMyModules,
+  fetchProfile,
+  saveInstitutionType,
+  saveMyModules,
+  type ModuleOption,
+  type Profile,
+} from "./lib/api.js";
 import SilentRoomScreen from "./features/room/SilentRoomScreen.js";
 
 type AuthMode = "login" | "signup";
-type PreviewRole = "student" | "admin";
 
 function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
   const [authMode, setAuthMode] = useState<AuthMode>("login");
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [notice, setNotice] = useState("");
-  const [previewRole, setPreviewRole] = useState<PreviewRole>("student");
-  const [forumPosts, setForumPosts] =
-    useState<ForumPost[]>(INITIAL_FORUM_POSTS);
+  const [loginAs, setLoginAs] = useState<"student" | "admin">("student");
+  const [userId, setUserId] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(Boolean(supabase));
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [catalogue, setCatalogue] = useState<ModuleOption[]>([]);
   const isPasswordReset = pathname === "/reset-password";
   const isAuthRoute = pathname === "/" || isPasswordReset;
-  const [selectedModules, setSelectedModules] = useState([
-    "MAT2611",
-    "COS1511",
-  ]);
+  const [selectedModules, setSelectedModules] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      setUserId(data.session?.user.id ?? null);
+      setAuthLoading(false);
+    });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserId(session?.user.id ?? null);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  const loadCatalogue = useCallback(() => {
+    fetchModules()
+      .then(setCatalogue)
+      .catch(() => setNotice("Could not load the module catalogue."));
+  }, []);
+
+  useEffect(() => {
+    if (!userId) {
+      setProfile(null);
+      setSelectedModules([]);
+      return;
+    }
+    fetchProfile()
+      .then(setProfile)
+      .catch(() => setNotice("Could not load your profile."));
+    loadCatalogue();
+    fetchMyModules()
+      .then(setSelectedModules)
+      .catch(() => setNotice("Could not load your saved modules."));
+  }, [userId, loadCatalogue]);
+
+  async function saveSelections(institution: string) {
+    await saveMyModules(selectedModules);
+    if (institution) {
+      await saveInstitutionType(institution);
+      setProfile((p) =>
+        p ? { ...p, institution_type: institution === "College" ? "College" : "University" } : p,
+      );
+    }
+  }
+
+  async function signOut() {
+    await supabase?.auth.signOut();
+    navigate("/");
+  }
 
   useEffect(() => {
     const handlePopState = () => {
@@ -58,11 +113,7 @@ function App() {
     const password = formData.get("password") as string;
 
     if (!supabase) {
-      setNotice(
-        isPasswordReset
-          ? "Password recovery is not available until Supabase Auth is connected."
-          : "Authentication is not connected yet. Connect Supabase Auth to continue."
-      );
+      setNotice("StudySync is not configured: the Supabase environment variables are missing.");
       return;
     }
 
@@ -74,13 +125,31 @@ function App() {
         if (error) throw error;
         setNotice("If your email is registered, a password reset link has been sent.");
       } else if (authMode === "signup") {
-        const { error } = await supabase.auth.signUp({ email, password });
+        const firstName = String(formData.get("firstName") ?? "").trim();
+        const surname = String(formData.get("surname") ?? "").trim();
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: { full_name: `${firstName} ${surname}`.trim() } },
+        });
         if (error) throw error;
         navigate("/discover");
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        navigate("/discover");
+        let message = "";
+        if (loginAs === "admin") {
+          try {
+            const me = await fetchProfile();
+            if (me.role !== "admin") {
+              message = "This account doesn't have admin access. You're signed in as a student.";
+            }
+          } catch (err) {
+            message = `Signed in, but admin access could not be verified: ${err instanceof Error ? err.message : "API unreachable"}`;
+          }
+        }
+        navigate(loginAs === "admin" && !message ? "/admin" : "/discover");
+        if (message) setNotice(message);
       }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Authentication failed";
@@ -97,10 +166,23 @@ function App() {
     setNotice(message);
   }
 
+  useEffect(() => {
+    if (authLoading) return;
+    if (!userId && !isAuthRoute) navigate("/");
+    else if (userId && pathname === "/") navigate("/discover");
+  }, [authLoading, userId, pathname]);
+
+  if (!isAuthRoute && (authLoading || !userId)) {
+    return (
+      <main className="auth-page">
+        <p role="status">Loading StudySync…</p>
+      </main>
+    );
+  }
+
   if (!isAuthRoute) {
     const isAdminRoute = pathname.startsWith("/admin");
-    const isAdminPreview = previewRole === "admin";
-    const hasAdminAccess = isAdminPreview;
+    const hasAdminAccess = profile?.role === "admin";
     const activeScreen = isAdminRoute
       ? pathname === "/admin/moderation"
         ? "moderation"
@@ -121,9 +203,9 @@ function App() {
           item.id === "profile" ||
           item.id === "admin"),
     );
-    const roomId = pathname.split("/")[2] ?? "preview-room";
-    const isClosedRoom = roomId.includes("closed");
-    const forumModuleCode = selectedModules[0] ?? "MAT2611";
+    const roomId = pathname.split("/")[2] ?? "";
+    const selectedForForum = catalogue.filter((m) => selectedModules.includes(m.code));
+    const forumModules = selectedForForum.length > 0 ? selectedForForum : catalogue;
 
     return (
       <div className="workspace-layout">
@@ -140,8 +222,8 @@ function App() {
             <span>StudySync</span>
           </a>
           <div className="workspace-context">
-            <span>Preview role</span>
-            <strong>{isAdminPreview ? "Admin preview" : "Student preview"}</strong>
+            <span>Signed in as</span>
+            <strong>{hasAdminAccess ? "Admin" : "Student"}</strong>
           </div>
           <StudentNavigation
             items={navigationItems}
@@ -153,9 +235,17 @@ function App() {
               <User size={17} />
             </span>
             <span>
-              <strong>Preview student</strong>
-              <small>Demo account</small>
+              <strong>{profile?.email ?? "Your account"}</strong>
+              <small>{hasAdminAccess ? "Administrator" : "Student"}</small>
             </span>
+            <button
+              type="button"
+              className="text-button"
+              aria-label="Sign out"
+              onClick={signOut}
+            >
+              <LogOut size={16} aria-hidden="true" />
+            </button>
           </div>
         </aside>
 
@@ -170,25 +260,6 @@ function App() {
               </span>
             </div>
             <div className="topbar-actions">
-              <label className="preview-role-control">
-                <span>Preview role</span>
-                <select
-                  aria-label="Preview role"
-                  value={previewRole}
-                  onChange={(event) =>
-                    setPreviewRole(
-                      event.target.value === "admin" ? "admin" : "student",
-                    )
-                  }
-                >
-                  <option value="student">Student</option>
-                  <option value="admin">Admin</option>
-                </select>
-              </label>
-              <span className="connection-chip">
-                <span className="connection-dot" aria-hidden="true" />
-                {supabase ? "Connected" : "Preview mode"}
-              </span>
             </div>
           </header>
 
@@ -205,64 +276,66 @@ function App() {
                 <div>
                   <p className="eyebrow">Admin-only area</p>
                   <h1>You don't have permission to access this page.</h1>
-                  <p>
-                    Switch to the Admin preview role to view these screens.
-                  </p>
+                  <p>These screens are available to administrators only.</p>
                 </div>
               </section>
             ) : activeScreen === "admin" ? (
               <AdminCatalogueScreen
+                modules={catalogue}
+                onModulesChanged={loadCatalogue}
                 onUnavailable={showUnavailableMessage}
                 onModeration={() => navigate("/admin/moderation")}
               />
             ) : activeScreen === "moderation" ? (
               <ForumModerationScreen
-                posts={forumPosts}
-                onPostsChange={setForumPosts}
+                modules={catalogue}
+                currentUserId={userId ?? ""}
                 onUnavailable={showUnavailableMessage}
                 onCatalogue={() => navigate("/admin")}
               />
             ) : activeScreen === "profile" ? (
               <ProfileScreen
+                modules={catalogue}
                 selectedModules={selectedModules}
+                institutionType={profile?.institution_type ?? null}
                 onModulesChange={setSelectedModules}
-                onSave={() =>
-                  showUnavailableMessage(
-                    "Preview only: selections have not been saved to your account.",
-                  )
-                }
-                onRequest={() =>
-                  showUnavailableMessage(
-                    "Request not submitted: module requests need the Supabase connection.",
-                  )
-                }
+                onSave={saveSelections}
                 onDiscover={() => navigate("/discover")}
               />
             ) : activeScreen === "discover" ? (
               <DiscoverScreen
                 selectedModules={selectedModules}
                 onEditProfile={() => navigate("/profile")}
-                onJoinRoom={() =>
-                  showUnavailableMessage(
-                    "Room joining is not connected yet. No seat has been reserved.",
-                  )
-                }
+                onJoinRoom={(id) => navigate(`/room/${id}`)}
                 onViewChecklist={(closedRoomId) =>
                   navigate(`/room/${closedRoomId}`)
                 }
               />
             ) : activeScreen === "room" ? (
-              <SilentRoomScreen
-                roomId={roomId}
-                isClosed={isClosedRoom}
-                onDiscover={() => navigate("/discover")}
-                onForum={() => navigate("/forum")}
-                onUnavailable={showUnavailableMessage}
-              />
+              roomId ? (
+                <SilentRoomScreen
+                  key={roomId}
+                  roomId={roomId}
+                  currentUserId={userId ?? ""}
+                  onDiscover={() => navigate("/discover")}
+                  onForum={() => navigate("/forum")}
+                  onUnavailable={showUnavailableMessage}
+                />
+              ) : (
+                <section className="empty-state">
+                  <h2>Pick a room to join</h2>
+                  <button
+                    className="primary-button action-button"
+                    onClick={() => navigate("/discover")}
+                  >
+                    Browse study rooms
+                  </button>
+                </section>
+              )
             ) : (
               <ForumScreen
-                moduleCode={forumModuleCode}
-                posts={forumPosts}
+                modules={forumModules}
+                currentUserId={userId ?? ""}
                 onUnavailable={showUnavailableMessage}
               />
             )}
@@ -340,6 +413,35 @@ function App() {
               required
             />
           </div>
+
+          {authMode === "signup" && !isPasswordReset && (
+            <>
+              <div className="form-field">
+                <label htmlFor="firstName">Name</label>
+                <input id="firstName" name="firstName" autoComplete="given-name" required maxLength={60} />
+              </div>
+              <div className="form-field">
+                <label htmlFor="surname">Surname</label>
+                <input id="surname" name="surname" autoComplete="family-name" required maxLength={60} />
+              </div>
+            </>
+          )}
+
+          {authMode === "login" && !isPasswordReset && (
+            <div className="auth-tabs" role="group" aria-label="Log in as">
+              {(["student", "admin"] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  className="auth-tab"
+                  aria-pressed={loginAs === r}
+                  onClick={() => setLoginAs(r)}
+                >
+                  {r === "student" ? "Student" : "Admin"}
+                </button>
+              ))}
+            </div>
+          )}
 
           {!isPasswordReset && (
             <div className="form-field">
