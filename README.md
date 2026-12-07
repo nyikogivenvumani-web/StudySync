@@ -11,6 +11,24 @@ The MVP scope and requirements are defined in [the PRD](docs/PRD.md) and
 [the implementation plan](docs/Implementation_plan.md). Screen designs, with a
 DESIGN file for each screen, are in [docs/designs](docs/designs).
 
+## Screenshots
+
+| Discover study rooms | Silent study room |
+| --- | --- |
+| ![Discover screen listing open and closed study rooms for the student's modules](docs/screenshots/discover.png) | ![Silent study room with video panel, shared focus timer and shared checklist](docs/screenshots/study-room.png) |
+| **Module forum** | **Student profile** |
+| ![Module forum with a pinned notice and the post composer](docs/screenshots/forum.png) | ![Profile screen for choosing institution and active modules](docs/screenshots/profile.png) |
+| **Admin catalogue** | **Log in** |
+| ![Admin console for managing the module catalogue and study rooms](docs/screenshots/admin-catalogue.png) | ![Log-in page with Student and Admin options](docs/screenshots/login.png) |
+
+<p align="center">
+  <img src="docs/screenshots/discover-mobile.png" alt="Discover screen on a phone, with bottom navigation" width="280">
+  <br><em>The layout is responsive: Discover on a phone.</em>
+</p>
+
+Screenshots use demo data. Regenerate them from the production build with
+`npm run screenshots --workspace @studysync/web`.
+
 ## Design prototype
 
 [Open the StudySync project in Google Stitch](https://stitch.google.com/projects/17823946123067257044).
