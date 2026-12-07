@@ -8,6 +8,7 @@ import {
   type ModuleOption,
 } from "../../lib/api.js";
 import AdminConfirmDialog from "./AdminConfirmDialog.js";
+import { countLabel } from "../../lib/plural.js";
 
 type ForumModerationScreenProps = {
   modules: ModuleOption[];
@@ -88,7 +89,7 @@ function ForumModerationScreen({
         <div className="moderation-toolbar">
           <div>
             <h2>Module posts</h2>
-            <p>{loading ? "Loading…" : `${visiblePosts.length} posts`}</p>
+            <p>{loading ? "Loading…" : countLabel(visiblePosts.length, "post")}</p>
           </div>
           <label className="form-field moderation-filter">
             <span>Filter by module</span>

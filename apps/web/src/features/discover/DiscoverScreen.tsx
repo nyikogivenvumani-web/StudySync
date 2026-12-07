@@ -9,6 +9,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { fetchRooms, type RoomItem } from "../../lib/api.js";
+import { countLabel } from "../../lib/plural.js";
 
 type Room = {
   id: string;
@@ -149,7 +150,7 @@ function DiscoverScreen({
                 <h2 id="open-rooms-heading">Open rooms</h2>
                 <p>Rooms for your selected modules, with seats available.</p>
               </div>
-              <span className="room-count">{openRooms.length} rooms</span>
+              <span className="room-count">{countLabel(openRooms.length, "room")}</span>
             </div>
 
             {openRooms.length > 0 ? (
@@ -232,7 +233,7 @@ function DiscoverScreen({
                 <h2 id="closed-rooms-heading">Closed rooms</h2>
                 <p>Previously closed rooms remain available for checklists.</p>
               </div>
-              <span className="room-count">{closedRooms.length} rooms</span>
+              <span className="room-count">{countLabel(closedRooms.length, "room")}</span>
             </div>
             {closedRooms.length > 0 ? (
               <div className="closed-room-list">
