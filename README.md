@@ -32,7 +32,7 @@ DESIGN file for each screen, are in [docs/designs](docs/designs).
 
 ## Security
 
-- Row-Level Security is enabled on all 11 application tables, with 25
+- Row-Level Security is enabled on all 10 application tables, with 25
   policies (see [supabase/migrations](supabase/migrations)).
 - The API verifies the Supabase access token on every protected request.
 - In production, the API refuses to serve sample data: if Supabase is
