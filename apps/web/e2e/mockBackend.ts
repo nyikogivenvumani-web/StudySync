@@ -59,6 +59,37 @@ const ROOMS = {
   closedRooms: [room("room-cos-0", "COS1511", "Loops recap", "closed", 0)],
 };
 
+const PEERS = [
+  { id: "33333333-3333-3333-3333-333333333333", full_name: "Sipho Dlamini" },
+  { id: "44444444-4444-4444-4444-444444444444", full_name: "Ayesha Patel" },
+];
+
+function checklistFor(roomId: string) {
+  if (roomId !== "room-cos-1") return [];
+  const item = (n: number, title: string, by: { id: string; full_name: string }, done: boolean) => ({
+    id: `item-${n}`,
+    room_id: roomId,
+    created_by: by.id,
+    title,
+    is_completed: done,
+    created_at: new Date(Date.now() - (10 - n) * 60_000).toISOString(),
+    profiles: by,
+  });
+  return [
+    item(1, "Read chapter 6: pointers and arrays", { id: STUDENT.id, full_name: STUDENT.fullName }, true),
+    item(2, "Finish past-paper question 3", PEERS[0], false),
+    item(3, "Summarise memory allocation notes", PEERS[1], false),
+  ];
+}
+
+function statusesFor(roomId: string) {
+  if (roomId !== "room-cos-1") return [];
+  return [
+    { user_id: PEERS[0].id, status: "Past paper Q3", profiles: PEERS[0] },
+    { user_id: PEERS[1].id, status: "Summarising notes", profiles: PEERS[1] },
+  ];
+}
+
 type ForumPost = {
   id: string;
   module_id: string;
@@ -181,11 +212,17 @@ export async function mockBackend(page: Page, users: TestUser[] = [STUDENT, ADMI
       const found = [...ROOMS.openRooms, ...ROOMS.closedRooms].find((r) => r.id === roomId);
       if (!found) return json(route, 404, { error: "Room not found" });
       if (method === "GET" && sub === "") return json(route, 200, { room: found });
-      if (method === "GET" && sub === "/checklist") return json(route, 200, { items: [] });
-      if (method === "GET" && sub === "/status") return json(route, 200, { statuses: [] });
+      if (method === "GET" && sub === "/checklist") return json(route, 200, { items: checklistFor(roomId) });
+      if (method === "GET" && sub === "/status") return json(route, 200, { statuses: statusesFor(roomId) });
       if (method === "GET" && sub === "/timer") {
         return json(route, 200, {
-          timer: { room_id: roomId, phase: "focus", phase_duration_minutes: 50, phase_end_at: null, is_running: false },
+          timer: {
+            room_id: roomId,
+            phase: "focus",
+            phase_duration_minutes: 50,
+            phase_end_at: new Date(Date.now() + 32 * 60_000).toISOString(),
+            is_running: true,
+          },
         });
       }
       if (method === "POST" && sub === "/join") return json(route, 200, { occupancy: found.occupancy + 1 });
