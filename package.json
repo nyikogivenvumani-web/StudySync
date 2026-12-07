@@ -11,7 +11,10 @@
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build --workspaces --if-present",
+    "db:start": "supabase db start",
+    "db:reset": "supabase db reset",
+    "test:db": "supabase test db"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
